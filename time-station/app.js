@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const main = $("main"),
-  path = location.pathname.replace(/\/$/,""),
+  path = location.pathname.replace(/\/$/, ""),
   params = new URLSearchParams(location.search);
 const esc = (s) =>
   String(s ?? "")
@@ -36,21 +36,25 @@ const local = (t) =>
     .slice(0, 16)
     .replace(" ", "T");
 async function api(op, data = {}) {
-  const cloud = document.querySelector('meta[name="station-api"]')?.content||"";
-  const device=["pair","clock","punch"].includes(op)
-  const storage=device?localStorage:sessionStorage
-  const key=device?"stationDevice":"stationEmployer"
-  const auth=cloud&&storage.getItem(key)
-  const r = await fetch(cloud+"/api/" + op, {
+  const cloud =
+    document.querySelector('meta[name="station-api"]')?.content || "";
+  const device = ["pair", "clock", "punch"].includes(op);
+  const storage = device ? localStorage : sessionStorage;
+  const key = device ? "stationDevice" : "stationEmployer";
+  const auth = cloud && storage.getItem(key);
+  const r = await fetch(cloud + "/api/" + op, {
     method: "POST",
-    headers: { "Content-Type": "application/json",...(auth?{Authorization:"Bearer "+auth}:{}) },
+    headers: {
+      "Content-Type": "application/json",
+      ...(auth ? { Authorization: "Bearer " + auth } : {}),
+    },
     body: JSON.stringify(data),
   });
   if (r.status === 429) throw Error("Too many requests. Please wait a minute.");
   const result = await r.json();
   if (result.error) throw Error(result.error);
-  if(cloud && result.token)storage.setItem(key,result.token)
-  if(cloud && op==="logout")storage.removeItem(key)
+  if (cloud && result.token) storage.setItem(key, result.token);
+  if (cloud && op === "logout") storage.removeItem(key);
   return result.value;
 }
 function fail(e) {
@@ -108,9 +112,12 @@ async function pay(session, summary, complete) {
   panel(
     "Secure checkout",
     "Payment",
-    '<div class="purchase"><section><h3>Billing address</h3><div id="billing"></div></section><section><h3>Card details</h3><div id="card"></div>'+summary+button("Loading…","pay")+'</section></div>', 
+    '<div class="purchase"><section><h3>Billing address</h3><div id="billing"></div></section><section><h3>Card details</h3><div id="card"></div>' +
+      summary +
+      button("Loading…", "pay") +
+      "</section></div>",
   );
-  main.className="shop";
+  main.className = "shop";
   $("pay").disabled = true;
   await new Promise((resolve, reject) => {
     const s = document.createElement("script");
@@ -185,28 +192,28 @@ async function receipt(id) {
       : "<p>Refresh to check the status before placing another order.</p>",
   );
 }
-function buy(){
- if(params.has("order"))return receipt(params.get("order"))
- document.title="Order Time Station | Reimage Tech"
- main.className="shop"
- main.innerHTML=`<h1>Order Time Station</h1>
+function buy() {
+  if (params.has("order")) return receipt(params.get("order"));
+  document.title = "Order Time Station | Reimage Tech";
+  main.className = "shop";
+  main.innerHTML = `<h1>Order Time Station</h1>
  <form id="form" class="purchase">
  <section class="kit">
  <div class="stage"><img src="/station.webp" alt="Blue Time Station with QR code"></div>
  <fieldset><legend>Stations for one business</legend><div class="choices">
- ${[1,2,3].map(q=>`<label><input type="radio" name="quantity" value="${q}" ${q===1?'checked':''}><span>${q} station${q===1?'':'s'}<small>${money(q*2999)}</small></span></label>`).join("")}
+ ${[1, 2, 3].map((q) => `<label><input type="radio" name="quantity" value="${q}" ${q === 1 ? "checked" : ""}><span>${q} station${q === 1 ? "" : "s"}<small>${money(q * 2999)}</small></span></label>`).join("")}
  </div></fieldset>
  <p id="plan" aria-live="polite"></p>
  </section>
  <section class="shipping">
  <h2>Shipping details</h2>
  <div class="address">
- ${field('name','Recipient','text','autocomplete="shipping name"')}
- ${field('email','Email','email','autocomplete="email"')}
- ${field('address','Street address and suite','text','autocomplete="shipping street-address"')}
- ${field('city','City','text','autocomplete="shipping address-level2"')}
- ${field('state','State','text','maxlength="2" placeholder="CT" autocomplete="shipping address-level1" autocapitalize="characters"')}
- ${field('zip','ZIP code','text','inputmode="numeric" pattern="[0-9]{5}" autocomplete="shipping postal-code"')}
+ ${field("name", "Recipient", "text", 'autocomplete="shipping name"')}
+ ${field("email", "Email", "email", 'autocomplete="email"')}
+ ${field("address", "Street address and suite", "text", 'autocomplete="shipping street-address"')}
+ ${field("city", "City", "text", 'autocomplete="shipping address-level2"')}
+ ${field("state", "State", "text", 'maxlength="2" placeholder="CT" autocomplete="shipping address-level1" autocapitalize="characters"')}
+ ${field("zip", "ZIP code", "text", 'inputmode="numeric" pattern="[0-9]{5}" autocomplete="shipping postal-code"')}
  </div>
  <label class="residence"><input type="checkbox" name="residential">Residential address</label>
  <div class="charges" aria-live="polite">
@@ -217,24 +224,45 @@ function buy(){
  <button>Continue to payment</button>
  <small>Shipping per station is $14.99 in New England, NY, NJ and PA, and $16.99 elsewhere in the contiguous US.</small>
  <div class="error" id="message" role="alert"></div>
- </section></form>`
- const update=()=>{
- const f=$('form').elements,q=Number(f.quantity.value),state=f.state.value.trim().toUpperCase()
- const fee="CT ME MA NH RI VT NJ NY PA".split(' ').includes(state)?1499:"AL AZ AR CA CO DE DC FL GA ID IL IN IA KS KY LA MD MI MN MS MO MT NE NV NM NC ND OH OK OR SC SD TN TX UT VA WA WV WI WY".split(' ').includes(state)?1699:0
- $('plan').textContent=money([0,4999,9998,9999][q])+'/month starting at activation. '+(q>1?'All stations share one timesheet.':'Service is billed separately.')
- $('line').textContent=q+' × Time Station'
- $('hardware').textContent=money(2999*q)
- $('delivery').textContent=fee?money(fee*q):state.length===2?'Check state':'Enter state'
- $('subtotal').textContent=fee?money((2999+fee)*q):'—'
- }
- $('form').oninput=update
- $('form').onchange=update
- update()
- submit(async d=>{
- const quantity=Number(d.quantity)
- const s=await api('order',{...d,quantity})
- await pay(s,`<p>${quantity} × Time Station · ${money(2999*quantity)}<br>UPS Ground · ${money(s.freight)}<br>${esc(d.address)}, ${esc(d.city)}, ${esc(d.state)} ${esc(d.zip)}</p><small>Service billed separately at activation.</small>`,receipt)
- })
+ </section></form>`;
+  const update = () => {
+    const f = $("form").elements,
+      q = Number(f.quantity.value),
+      state = f.state.value.trim().toUpperCase();
+    const fee = "CT ME MA NH RI VT NJ NY PA".split(" ").includes(state)
+      ? 1499
+      : "AL AZ AR CA CO DE DC FL GA ID IL IN IA KS KY LA MD MI MN MS MO MT NE NV NM NC ND OH OK OR SC SD TN TX UT VA WA WV WI WY"
+            .split(" ")
+            .includes(state)
+        ? 1699
+        : 0;
+    $("plan").textContent =
+      money([0, 4999, 9998, 9999][q]) +
+      "/month starting at activation. " +
+      (q > 1
+        ? "All stations share one timesheet."
+        : "Service is billed separately.");
+    $("line").textContent = q + " × Time Station";
+    $("hardware").textContent = money(2999 * q);
+    $("delivery").textContent = fee
+      ? money(fee * q)
+      : state.length === 2
+        ? "Check state"
+        : "Enter state";
+    $("subtotal").textContent = fee ? money((2999 + fee) * q) : "—";
+  };
+  $("form").oninput = update;
+  $("form").onchange = update;
+  update();
+  submit(async (d) => {
+    const quantity = Number(d.quantity);
+    const s = await api("order", { ...d, quantity });
+    await pay(
+      s,
+      `<p>${quantity} × Time Station · ${money(2999 * quantity)}<br>UPS Ground · ${money(s.freight)}<br>${esc(d.address)}, ${esc(d.city)}, ${esc(d.state)} ${esc(d.zip)}</p><small>Service billed separately at activation.</small>`,
+      receipt,
+    );
+  });
 }
 const email = field("email", "Email", "email", 'autocomplete="email"');
 const password = (type) =>
@@ -683,6 +711,6 @@ async function start() {
   if (path === "/buy") return buy();
   if (path === "/setup") return setup();
   if (path === "/employer") return employer();
-  if (path==="/clock"||path.startsWith("/clock/")) return clock();
+  if (path === "/clock" || path.startsWith("/clock/")) return clock();
 }
 start().catch(fail);
