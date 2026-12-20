@@ -805,3 +805,106 @@ select {
     font-size: 13px;
   }
 }
+.mobile-only {
+  display: none;
+}
+.shop .mobile-back {
+  width: auto;
+  margin: 0;
+  min-height: 36px;
+  justify-content: flex-start;
+  font-weight: 500;
+}
+.ordering [tabindex="-1"]:focus {
+  outline: none;
+}
+@media (max-width: 800px) {
+  .mobile-only {
+    display: inline-flex;
+  }
+  .shop.ordering {
+    max-width: 540px;
+    padding: 24px 22px 32px;
+  }
+  .ordering:not(.shipping-step) .shipping,
+  .ordering.shipping-step .kit,
+  .ordering.shipping-step h1 {
+    display: none;
+  }
+  .ordering .kit {
+    display: block;
+  }
+  .ordering .stage {
+    display: grid;
+    border-radius: 16px;
+  }
+  .ordering .stage img {
+    width: min(62vw, 31svh, 260px);
+  }
+  .ordering .kit fieldset {
+    margin-top: 24px;
+  }
+  .ordering .kit legend {
+    font-size: 17px;
+    margin-bottom: 12px;
+  }
+  .ordering .choices {
+    gap: 12px;
+  }
+  .ordering .choices span {
+    font-size: 16px;
+    padding: 16px 4px;
+  }
+  .ordering .choices small {
+    font-size: 15px;
+  }
+  .ordering #plan {
+    margin-top: 14px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .ordering #nextShipping {
+    margin: 22px 0 0;
+  }
+  .ordering .shipping h2 {
+    font-size: 26px;
+    margin: 12px 0 24px;
+  }
+  .ordering .address {
+    row-gap: 16px;
+  }
+  .ordering .address label:nth-child(-n + 3) {
+    grid-column: span 6;
+  }
+  .ordering .address input {
+    padding: 11px 9px;
+  }
+  .ordering .residence {
+    margin-block: 16px;
+  }
+  .payment-layout {
+    gap: 12px;
+  }
+  .payment-layout h3 {
+    font-size: 18px;
+  }
+  .same-address {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 10px 0;
+  }
+  .same-address input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--blue);
+    margin: 0;
+  }
+  .paySummary p {
+    font-size: 15px;
+    margin: 16px 0 6px;
+  }
+  .shop:has(#editShipping) h1 {
+    margin-bottom: 6px;
+  }
+}

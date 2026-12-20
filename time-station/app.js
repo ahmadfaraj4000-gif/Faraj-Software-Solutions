@@ -67,7 +67,10 @@ function listen(id, fn, event = "click") {
   $(id).addEventListener(event, async (e) => {
     e.preventDefault();
     const el = e.currentTarget,
-      btn = el.querySelector("button") || el;
+      btn =
+        el.querySelector("button[type=submit]") ||
+        el.querySelector("button") ||
+        el;
     btn.disabled = true;
     if ($("message")) $("message").textContent = "";
     try {
@@ -107,30 +110,65 @@ function gps() {
     );
   });
 }
-async function pay(session, summary, complete) {
+const mobileCheckout = matchMedia("(max-width: 800px)");
+async function pay(session, summary, complete, shipping = null) {
+  const compact = mobileCheckout.matches && shipping;
+  const savedForm = compact ? Array.from(main.childNodes) : null;
+  const billingAddress = compact
+    ? {
+        name: shipping.name,
+        address: {
+          line1: shipping.address,
+          city: shipping.city,
+          state: shipping.state.toUpperCase(),
+          postal_code: shipping.zip,
+          country: "US",
+        },
+      }
+    : null;
   if (session.reload) return location.reload();
   panel(
     "Secure checkout",
     "Payment",
-    '<div class="purchase"><section><h3>Billing address</h3><div id="billing"></div></section><section><h3>Card details</h3><div id="card"></div>' +
+    (compact
+      ? button("‹  Shipping details", "editShipping", "link mobile-back")
+      : "") +
+      '<div class="purchase payment-layout"><section class="billing-section">' +
+      (compact
+        ? '<label class="same-address"><input type="checkbox" id="sameBilling" checked>Use shipping address for billing</label>'
+        : "") +
+      '<div id="billingWrap"><h3>Billing address</h3><div id="billing"></div></div></section><section class="methods"><h3>Payment method</h3><div id="card"></div>' +
+      '<div class="paySummary">' +
       summary +
+      "</div>" +
       button("Loading…", "pay") +
       "</section></div>",
   );
   main.className = "shop";
   $("pay").disabled = true;
-  await new Promise((resolve, reject) => {
-    const s = document.createElement("script");
-    s.src = "https://js.stripe.com/endive/stripe.js";
-    s.onload = resolve;
-    s.onerror = () =>
-      reject(Error("Could not load the payment form. Refresh to retry."));
-    document.head.append(s);
-  });
+  if (compact) {
+    $("editShipping").disabled = true;
+    $("billingWrap").hidden = true;
+    $("sameBilling").disabled = true;
+  }
+  if (!window.Stripe)
+    await new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://js.stripe.com/endive/stripe.js";
+      s.onload = resolve;
+      s.onerror = () =>
+        reject(Error("Could not load the payment form. Refresh to retry."));
+      document.head.append(s);
+    });
   const checkout = Stripe(session.key).initCheckoutElementsSdk({
     clientSecret: session.secret,
+    ...(compact ? { defaultValues: { billingAddress } } : {}),
     elementsOptions: {
       appearance: {
+        rules: {
+          ".AccordionItem": { boxShadow: "none" },
+          ".Input": { boxShadow: "none" },
+        },
         variables: {
           colorPrimary: "#0877e8",
           colorText: "#071426",
@@ -141,24 +179,87 @@ async function pay(session, summary, complete) {
   });
   const ready = await checkout.loadActions();
   if (ready.type === "error") throw Error(ready.error.message);
-  checkout
-    .createBillingAddressElement({ fields: { phone: "never" } })
-    .mount("#billing");
-  checkout
-    .createPaymentElement({
-      fields: {
-        billingDetails: {
-          name: "never",
-          email: "never",
-          phone: "never",
-          address: "never",
-        },
+  let billingElement;
+  function enterBilling() {
+    billingElement = checkout.createBillingAddressElement({
+      fields: { phone: "never" },
+    });
+    billingElement.mount("#billing");
+  }
+  if (!compact) enterBilling();
+  else {
+    const same = $("sameBilling");
+    const changeBilling = async () => {
+      same.disabled = true;
+      $("billingWrap").hidden = same.checked;
+      if (!same.checked) enterBilling();
+      else {
+        billingElement?.destroy();
+        billingElement = null;
+        try {
+          const result =
+            await ready.actions.updateBillingAddress(billingAddress);
+          if (result.type === "error") throw Error(result.error.message);
+        } catch (error) {
+          same.checked = false;
+          $("billingWrap").hidden = false;
+          enterBilling();
+          fail(error);
+        }
+      }
+      same.disabled = false;
+    };
+    same.onchange = changeBilling;
+    await changeBilling();
+  }
+  let apple = false;
+  try {
+    apple = !!window.ApplePaySession?.canMakePayments();
+  } catch {}
+  const paymentElement = checkout.createPaymentElement({
+    layout: {
+      type: "accordion",
+      defaultCollapsed: !!compact,
+      radios: "always",
+      visibleAccordionItemsCount: 4,
+    },
+    paymentMethodOrder: [
+      "card",
+      apple ? "apple_pay" : "google_pay",
+      "cashapp",
+      "klarna",
+    ],
+    fields: {
+      billingDetails: {
+        name: "never",
+        email: "never",
+        phone: "never",
+        address: "never",
       },
-      wallets: { link: "never" },
-    })
-    .mount("#card");
+    },
+    wallets: {
+      link: "never",
+      applePay: apple ? "auto" : "never",
+      googlePay: apple ? "never" : "auto",
+    },
+  });
+  paymentElement.mount("#card");
+  if (compact) {
+    $("editShipping").disabled = false;
+    $("editShipping").onclick = () => {
+      if (busy) return;
+      billingElement?.destroy();
+      paymentElement.destroy();
+      main.className = "shop ordering shipping-step";
+      main.replaceChildren(...savedForm);
+      document.title = "Order Time Station | Reimage Tech";
+      scrollTo(0, 0);
+    };
+  }
+  const payButton = $("pay");
   let busy = false;
   const update = (s) => {
+    if ($("pay") !== payButton) return;
     $("pay").disabled = busy || !s.canConfirm || s.tax.status !== "ready";
     $("pay").textContent =
       s.tax.status === "ready"
@@ -171,7 +272,9 @@ async function pay(session, summary, complete) {
     busy = true;
     update(ready.actions.getSession());
     try {
-      const result = await ready.actions.confirm({ redirect: "if_required" });
+      const result = await ready.actions.confirm({
+        redirect: "if_required",
+      });
       if (result.type === "error") throw Error(result.error.message);
       await complete(session.id);
     } catch (e) {
@@ -195,8 +298,8 @@ async function receipt(id) {
 function buy() {
   if (params.has("order")) return receipt(params.get("order"));
   document.title = "Order Time Station | Reimage Tech";
-  main.className = "shop";
-  main.innerHTML = `<h1>Order Time Station</h1>
+  main.className = "shop ordering";
+  main.innerHTML = `<h1 tabindex="-1" id="orderHeading">Order Time Station</h1>
  <form id="form" class="purchase">
  <section class="kit">
  <div class="stage"><img src="/station.webp" alt="Blue Time Station with QR code"></div>
@@ -204,9 +307,11 @@ function buy() {
  ${[1, 2].map((q) => `<label><input type="radio" name="quantity" value="${q}" ${q === (params.get("quantity") === "2" ? 2 : 1) ? "checked" : ""}><span>${q} station${q === 1 ? "" : "s"}<small>${money([0, 9999, 14999][q])}</small></span></label>`).join("")}
  </div></fieldset>
  <p id="plan" aria-live="polite"></p>
+ <button type="button" id="nextShipping" class="mobile-only">Continue to shipping</button>
  </section>
  <section class="shipping">
- <h2>Shipping details</h2>
+ <button type="button" id="changeKit" class="link mobile-only mobile-back">‹  Change quantity</button>
+ <h2 tabindex="-1" id="shippingHeading">Shipping details</h2>
  <div class="address">
  ${field("name", "Recipient", "text", 'autocomplete="shipping name"')}
  ${field("email", "Email", "email", 'autocomplete="email"')}
@@ -221,7 +326,7 @@ function buy() {
  <div class="row"><span>UPS Ground</span><span id="delivery"></span></div>
  <div class="row"><strong>Subtotal before tax</strong><strong id="subtotal"></strong></div>
  </div>
- <button>Continue to payment</button>
+ <button type="submit">Continue to payment</button>
  <small>Shipping per station is $14.99 in New England, NY, NJ and PA, and $16.99 elsewhere in the contiguous US.</small>
  <div class="error" id="message" role="alert"></div>
  </section></form>`;
@@ -253,10 +358,32 @@ function buy() {
       ? money([0, 9999, 14999][q] + fee * q)
       : "—";
   };
+  function showShipping(open) {
+    main.classList.toggle("shipping-step", open);
+    const fields = document.querySelectorAll(".shipping input");
+    fields.forEach(
+      (input) => (input.disabled = mobileCheckout.matches && !open),
+    );
+    if (mobileCheckout.matches) {
+      $(open ? "shippingHeading" : "orderHeading").focus({
+        preventScroll: true,
+      });
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }
+  $("nextShipping").onclick = () => showShipping(true);
+  $("changeKit").onclick = () => showShipping(false);
+  mobileCheckout.onchange = () => {
+    if ($("orderHeading"))
+      showShipping(main.classList.contains("shipping-step"));
+  };
+  if (mobileCheckout.matches) showShipping(false);
   $("form").oninput = update;
   $("form").onchange = update;
   update();
   submit(async (d) => {
+    if (mobileCheckout.matches && !main.classList.contains("shipping-step"))
+      return showShipping(true);
     const quantity = Number(d.quantity);
     const s = await api("order", {
       ...d,
@@ -267,6 +394,7 @@ function buy() {
       s,
       `<p>${quantity} × Time Station · ${money([0, 9999, 14999][quantity])}<br>UPS Ground · ${money(s.freight)}<br>${esc(d.address)}, ${esc(d.city)}, ${esc(d.state)} ${esc(d.zip)}</p><small>Service billed separately at activation.</small>`,
       receipt,
+      d,
     );
   });
 }
