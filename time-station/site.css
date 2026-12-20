@@ -184,7 +184,8 @@ button:disabled {
 }
 .product {
   display: block;
-  width: min(95vw, 60vh, 575px);
+  --product-scale: 0.85;
+  width: calc(min(95vw, 60vh, 575px) * var(--product-scale));
   height: auto;
   margin: 0 auto -1vh;
   filter: brightness(1.105);
@@ -424,7 +425,7 @@ td button {
     padding-top: 42px;
   }
   .product {
-    width: 100%;
+    width: calc(100% * var(--product-scale));
     margin: 4px auto 0;
   }
   .hero p {
