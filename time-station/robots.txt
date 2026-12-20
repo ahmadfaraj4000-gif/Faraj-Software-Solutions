@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /setup
+Disallow: /clock/
+Disallow: /employer
+Sitemap: https://reimagebstech.com/sitemap.xml

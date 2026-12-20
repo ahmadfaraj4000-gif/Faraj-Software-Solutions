@@ -1,64 +1,26 @@
-name: Build and Deploy Market Signals
-
+name: Publish Time Station
 on:
   push:
     branches: [main]
   workflow_dispatch:
-  schedule:
-    - cron: "0 */12 * * *"   # every 12 hours
-
 permissions:
   contents: read
   pages: write
   id-token: write
-
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: true
-
 jobs:
-  build-and-deploy:
+  deploy:
     runs-on: ubuntu-latest
-
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v5
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: actions/checkout@v5
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
         with:
-          python-version: "3.11"
-
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install requests
-
-      - name: Build market snapshot
-        env:
-          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
-          BLS_API_KEY: ${{ secrets.BLS_API_KEY }}
-        run: python scripts/market_data.py
-
-      - name: Stage public assets only
-        run: |
-          mkdir -p _site
-          cp *.html *.css *.xml *.txt *.png CNAME _site/
-          cp brand-config.js _site/
-          cp -R data shared _site/
-
-      - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: _site
-
-      - name: Deploy to GitHub Pages
-        id: deployment
+          path: time-station
+      - id: deployment
         uses: actions/deploy-pages@v4

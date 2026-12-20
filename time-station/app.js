@@ -1,0 +1,681 @@
+const $ = (id) => document.getElementById(id);
+const main = $("main"),
+  path = location.pathname.replace(/\/$/,""),
+  params = new URLSearchParams(location.search);
+const esc = (s) =>
+  String(s ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+const money = (n) => "$" + (n / 100).toFixed(2);
+const field = (name, label, type = "text", extra = "") =>
+  `<label>${label}<input name="${name}" type="${type}" required ${extra}></label>`;
+const button = (label, id, style = "") =>
+  `<button id="${id}" type="button" class="${style}">${label}</button>`;
+const form = (html, submit) =>
+  `<form id="form">${html}<button>${submit}</button></form>`;
+const actions = {
+  in: "Clock in",
+  lunch: "Start lunch",
+  resume: "End lunch",
+  out: "Clock out",
+};
+const states = { off: "Off shift", working: "Clocked in", lunch: "On lunch" };
+let zone,
+  week = 0,
+  tab = "Timesheet";
+const fmt = (time, options) =>
+  new Date(time).toLocaleString("en-US", { timeZone: zone, ...options });
+const time = (t) => fmt(t, { hour: "numeric", minute: "2-digit" });
+const day = (t) => fmt(t, { month: "short", day: "numeric" });
+const local = (t) =>
+  new Date(t)
+    .toLocaleString("sv-SE", { timeZone: zone })
+    .slice(0, 16)
+    .replace(" ", "T");
+async function api(op, data = {}) {
+  const cloud = document.querySelector('meta[name="station-api"]')?.content||"";
+  const device=["pair","clock","punch"].includes(op)
+  const storage=device?localStorage:sessionStorage
+  const key=device?"stationDevice":"stationEmployer"
+  const auth=cloud&&storage.getItem(key)
+  const r = await fetch(cloud+"/api/" + op, {
+    method: "POST",
+    headers: { "Content-Type": "application/json",...(auth?{Authorization:"Bearer "+auth}:{}) },
+    body: JSON.stringify(data),
+  });
+  if (r.status === 429) throw Error("Too many requests. Please wait a minute.");
+  const result = await r.json();
+  if (result.error) throw Error(result.error);
+  if(cloud && result.token)storage.setItem(key,result.token)
+  if(cloud && op==="logout")storage.removeItem(key)
+  return result.value;
+}
+function fail(e) {
+  if (!$("message"))
+    panel("Time Station", "Unable to continue", '<a href="/">Return home</a>');
+  $("message").textContent = e.message;
+  $("message").scrollIntoView({ block: "nearest" });
+}
+function listen(id, fn, event = "click") {
+  $(id).addEventListener(event, async (e) => {
+    e.preventDefault();
+    const el = e.currentTarget,
+      btn = el.querySelector("button") || el;
+    btn.disabled = true;
+    if ($("message")) $("message").textContent = "";
+    try {
+      await fn(el);
+    } catch (e) {
+      fail(e);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+const submit = (fn) =>
+  listen("form", (el) => fn(Object.fromEntries(new FormData(el))), "submit");
+function panel(step, title, html) {
+  document.title = title + " | Reimage Tech";
+  main.className = "panel";
+  main.innerHTML = `<span class="eyebrow">${esc(step)}</span><h1>${esc(title)}</h1>${html}<div class="error" role="alert" id="message"></div>`;
+  scrollTo(0, 0);
+}
+function gps() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation)
+      return reject(Error("Location requires a secure browser connection."));
+    navigator.geolocation.getCurrentPosition(
+      ({ coords, timestamp }) =>
+        resolve({
+          lat: coords.latitude,
+          lon: coords.longitude,
+          accuracy: coords.accuracy,
+          time: timestamp,
+        }),
+      () =>
+        reject(
+          Error("Allow precise location in browser settings, then try again."),
+        ),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
+  });
+}
+async function pay(session, summary, complete) {
+  if (session.reload) return location.reload();
+  panel(
+    "Secure checkout",
+    "Payment",
+    summary +
+      '<h3>Billing address</h3><div id="billing"></div><h3>Card details</h3><div id="card"></div>' +
+      button("Loading…", "pay"),
+  );
+  $("pay").disabled = true;
+  await new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://js.stripe.com/endive/stripe.js";
+    s.onload = resolve;
+    s.onerror = () =>
+      reject(Error("Could not load the payment form. Refresh to retry."));
+    document.head.append(s);
+  });
+  const checkout = Stripe(session.key).initCheckoutElementsSdk({
+    clientSecret: session.secret,
+    elementsOptions: {
+      appearance: {
+        variables: {
+          colorPrimary: "#0877e8",
+          colorText: "#071426",
+          borderRadius: "10px",
+        },
+      },
+    },
+  });
+  const ready = await checkout.loadActions();
+  if (ready.type === "error") throw Error(ready.error.message);
+  checkout
+    .createBillingAddressElement({ fields: { phone: "never" } })
+    .mount("#billing");
+  checkout
+    .createPaymentElement({
+      fields: {
+        billingDetails: {
+          name: "never",
+          email: "never",
+          phone: "never",
+          address: "never",
+        },
+      },
+      wallets: { link: "never" },
+    })
+    .mount("#card");
+  let busy = false;
+  const update = (s) => {
+    $("pay").disabled = busy || !s.canConfirm || s.tax.status !== "ready";
+    $("pay").textContent =
+      s.tax.status === "ready"
+        ? "Pay " + s.total.total.amount + " including tax"
+        : "Enter address for total";
+  };
+  checkout.on("change", update);
+  update(ready.actions.getSession());
+  $("pay").onclick = async () => {
+    busy = true;
+    update(ready.actions.getSession());
+    try {
+      const result = await ready.actions.confirm({ redirect: "if_required" });
+      if (result.type === "error") throw Error(result.error.message);
+      await complete(session.id);
+    } catch (e) {
+      fail(e);
+      busy = false;
+      if ($("pay")) update(ready.actions.getSession());
+    }
+  };
+}
+async function receipt(id) {
+  panel("Time Station", "Confirming payment…", "");
+  const paid = await api("verify", { id });
+  panel(
+    "Time Station",
+    paid ? "Order confirmed" : "Payment pending",
+    paid
+      ? "<p>Scan the setup QR code on the package when it arrives to activate your station.</p>"
+      : "<p>Refresh to check the status before placing another order.</p>",
+  );
+}
+function buy() {
+  if (params.has("order")) return receipt(params.get("order"));
+  panel(
+    "Step 1 of 2",
+    "Order Time Station",
+    `<div class="total row"><img src="/station.webp" alt="Time Station"><div><strong>$29.99 each</strong><small>Plus shipping and tax</small></div></div>` +
+      form(
+        '<label>Stations for one business<select name="quantity" id="qty"><option value="1">1 station · $29.99</option><option value="2">2 stations · $59.98</option><option value="3">3 stations · $89.97</option></select></label><p id="plan"></p><h3>UPS Ground shipping</h3><p>Per station · $14.99 in New England, New York, New Jersey and Pennsylvania. $16.99 elsewhere in the contiguous US.</p>' +
+          field("name", "Recipient") +
+          field("email", "Email", "email") +
+          field("address", "Street address and suite") +
+          field("city", "City") +
+          '<div class="row">' +
+          field("state", "US state", "text", 'maxlength="2" placeholder="CT"') +
+          field(
+            "zip",
+            "ZIP code",
+            "text",
+            'inputmode="numeric" pattern="[0-9]{5}"',
+          ) +
+          '</div><label><input type="checkbox" name="residential"> Residential address</label>',
+        "Get shipping rate",
+      ),
+  );
+  const plan = () =>
+    ($("plan").textContent =
+      money([0, 4999, 9998, 9999][$("qty").value]) +
+      "/month for service, starting when you activate. One shared timesheet.");
+  $("qty").onchange = plan;
+  plan();
+  submit(async (d) => {
+    const quantity = Number(d.quantity),
+      freight = await api("quote",{...d,quantity})
+    panel("Order summary","Review your order",`<div class="total">${quantity} × Time Station · ${money(2999*quantity)}<p>UPS Ground · ${money(freight)}</p><strong>Subtotal · ${money(2999*quantity+freight)}</strong><small>Applicable tax calculated at payment.</small></div><p>${esc(d.name)}<br>${esc(d.address)}<br>${esc(d.city)}, ${esc(d.state)} ${esc(d.zip)}</p>`+button("Continue to payment","payment")+button("Edit shipping","edit","link"))
+    listen("edit",async()=>{await buy();for(const [k,v] of Object.entries(d)){const input=$("form").elements.namedItem(k);if(input.type==="checkbox")input.checked=true;else input.value=v}$("qty").dispatchEvent(new Event("change"))})
+    listen("payment",async()=>{const s=await api("order",{...d,quantity});
+    await pay(
+      s,
+      `<p>${quantity} × Time Station · ${money(2999 * quantity)}<br>UPS Ground · ${money(s.freight)}<br>${esc(d.address)}, ${esc(d.city)}, ${esc(d.state)} ${esc(d.zip)}</p><small>Service billed separately at activation.</small>`,
+      receipt,
+    );})
+  });
+}
+const email = field("email", "Email", "email", 'autocomplete="email"');
+const password = (type) =>
+  field(
+    "password",
+    "Password",
+    "password",
+    `minlength="12" maxlength="128" autocomplete="${type}-password"`,
+  );
+function signIn() {
+  panel(
+    "Time Station",
+    "Employer sign in",
+    form(email + password("current"), "Sign in") +
+      "<p>New employer? Scan the setup QR code on the back of your package.</p>",
+  );
+  submit(async (d) => {
+    await api("login", d);
+    await employer();
+  });
+}
+function setup() {
+  const claim = location.hash.slice(1) || sessionStorage.claim;
+  if (!claim)
+    return panel(
+      "Time Station",
+      "Activate your station",
+      '<p>Scan the QR code on the back of the packaging to start.</p><a href="/employer">Already started? Sign in</a>',
+    );
+  sessionStorage.claim = claim;
+  history.replaceState(null, "", "/setup");
+  panel(
+    "Step 1 of 3 · Account",
+    "Create your account",
+    form(
+      field("owner", "Your name") +
+        email +
+        password("new") +
+        "<p>Use at least 12 characters.</p>",
+      "Continue",
+    ),
+  );
+  submit((credentials) => {
+    const current = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const zones = [
+      ...new Set([current, ...Intl.supportedValuesOf("timeZone")]),
+    ];
+    panel(
+      "Step 2 of 3 · Business",
+      "Where do you work?",
+      form(
+        field("business", "Business name") +
+          field("phone", "Business phone", "tel") +
+          field("address", "Full business address") +
+          '<label>Payroll time zone<select name="zone">' +
+          zones.map((z) => "<option>" + esc(z) + "</option>").join("") +
+          "</select></label>",
+        "Continue to activation",
+      ) + button("Back", "back", "link"),
+    );
+    listen("back", setup);
+    submit(async (profile) => {
+      await api("register", { ...credentials, ...profile, claim });
+      delete sessionStorage.claim;
+      location.replace("/employer");
+    });
+  });
+}
+async function employer() {
+  let a;
+  try {
+    a = await api("account");
+  } catch (e) {
+    if (e.message.includes("sign in")) return signIn();
+    throw e;
+  }
+  zone = a.zone;
+  $("login").textContent = "Sign out";
+  $("login").onclick = async (e) => {
+    e.preventDefault();
+    await api("logout");
+    location.href = "/employer";
+  };
+  if (a.active) {
+    history.replaceState(null, "", "/employer");
+    return dashboard();
+  }
+  const summary = `<div class="total"><strong>${esc(a.business)}</strong><p>${a.count} station${a.count === 1 ? "" : "s"} · ${money(a.amount)}/month</p>Renews monthly from activation, plus applicable tax.</div>`;
+  if (a.existing)
+    return panel(
+      "Billing",
+      "Subscription inactive",
+      summary + "<p>Contact Reimage to restore service.</p>",
+    );
+  if (params.has("paid")) {
+    panel("Billing", "Checking activation", button("Check status", "refresh"));
+    listen("refresh", () => location.reload());
+    if (await api("reconcile")) location.replace("/employer");
+    else
+      $("message").textContent =
+        "Payment is processing. Check status again shortly.";
+    return;
+  }
+  panel(
+    "Step 3 of 3 · Activation",
+    "Start your subscription",
+    summary +
+      button("Continue to payment", "activate") +
+      (a.demo
+        ? button("Simulate payment · development", "demo", "outline")
+        : ""),
+  );
+  listen("activate", async () =>
+    pay(await api("subscribe"), summary, () =>
+      location.replace("/employer?paid=1"),
+    ),
+  );
+  if (a.demo)
+    listen("demo", async () => {
+      await api("simulate");
+      await dashboard();
+    });
+}
+async function clock() {
+  const tag = path.split("/")[2] || params.get("tag"),
+    a = await api("clock", { tag });
+  zone = a.zone;
+  $("login").hidden = true;
+  if (!a.name) {
+    panel(
+      a.business,
+      "Connect your phone",
+      form(
+        field(
+          "code",
+          "Six-digit employee code",
+          "text",
+          'inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"',
+        ) + "<p>Use the one-time code from your manager on your own phone.</p>",
+        "Connect",
+      ),
+    );
+    return submit(async (d) => {
+      await api("pair", { tag, ...d });
+      await clock();
+    });
+  }
+  panel(
+    a.business,
+    a.name,
+    `<h3>${states[a.state]}</h3><p>${a.last ? "Last activity · " + day(a.last) + " at " + time(a.last) : "Ready for your first shift."}</p>` +
+      a.actions
+        .map((x, i) => button(actions[x], x, i ? "outline" : ""))
+        .join(""),
+  );
+  a.actions.forEach((action) =>
+    listen(action, () => {
+      panel(
+        a.business,
+        actions[action] + "?",
+        `<p>${esc(a.name)} · ${time(Date.now())}</p>` +
+          (a.radius
+            ? `<p>Allow precise location to verify you’re within ${a.radius} feet. Your manager sees your distance from work.</p>`
+            : "") +
+          button("Confirm", "confirm") +
+          button("Cancel", "cancel", "outline"),
+      );
+      listen("cancel", clock);
+      listen("confirm", async () => {
+        const at = await api("punch", {
+          tag,
+          last: a.last,
+          action,
+          point: a.radius ? await gps() : null,
+        });
+        panel(
+          a.business,
+          actions[action] + " recorded",
+          "<p>" + day(at) + " at " + time(at) + "</p>" + button("Done", "done"),
+        );
+        listen("done", clock);
+      });
+    }),
+  );
+}
+function table(head, rows) {
+  return (
+    '<div class="scroll"><table><thead><tr>' +
+    head.map((h) => "<th>" + h + "</th>").join("") +
+    "</tr></thead><tbody>" +
+    rows
+      .map(
+        (row) =>
+          "<tr>" + row.map((v) => "<td>" + v + "</td>").join("") + "</tr>",
+      )
+      .join("") +
+    "</tbody></table></div>"
+  );
+}
+function hours(person, data) {
+  const result = Array(7).fill(0);
+  let working = ["in", "resume"].includes(person.prior),
+    from = data.days[0];
+  for (const event of [
+    ...data.events.filter((e) => e.person === person.id),
+    { time: Math.min(data.now, data.days[7]) },
+  ]) {
+    if (working)
+      for (let i = 0; i < 7; i++)
+        result[i] += Math.max(
+          0,
+          Math.min(event.time, data.days[i + 1]) - Math.max(from, data.days[i]),
+        );
+    from = event.time;
+    working = ["in", "resume"].includes(event.action);
+  }
+  return result;
+}
+async function dashboard(notice = "") {
+  const data = await api("dashboard", { week });
+  const { profile, days, staff, events, tags, location: site } = data;
+  if (!staff.length && tab === "Timesheet") tab = "Employees";
+  const tabs = ["Timesheet", "Employees", "Activity", "Settings"];
+  main.className = "wide";
+  document.title = "Payroll | " + profile.business;
+  main.innerHTML = `<span class="eyebrow">Time Station · Payroll</span><div class="row"><h1>${esc(profile.business)}</h1>${button("Refresh", "refresh", "link")}</div>
+ <div class="tabs">${tabs.map((t) => button(t, t, t === tab ? "selected" : "")).join("")}</div>
+ <div id="message" class="error" role="alert"></div>${notice ? '<div class="notice" role="status">' + notice + "</div>" : ""}<section id="view"></section>`;
+  listen("refresh", () => dashboard());
+  tabs.forEach((t) =>
+    listen(t, () => {
+      tab = t;
+      return dashboard();
+    }),
+  );
+  const view = $("view");
+  if (tab === "Employees") {
+    view.innerHTML =
+      '<div class="narrow"><h3>' +
+      (staff.length ? "Add an employee" : "Add your first employee") +
+      "</h3><p>Give them the code privately. They can scan any station in this kit to pair their phone.</p>" +
+      form(field("name", "Employee name"), "Generate code") +
+      "</div>" +
+      table(
+        ["Employee", "Access", "Phone", "Time entries", ""],
+        staff.map((p) => [
+          esc(p.name),
+          p.disabled
+            ? "Removed"
+            : p.paired
+              ? "Paired"
+              : p.pending
+                ? "Code issued"
+                : "Expired",
+          p.disabled ? "" : button("New code", "new" + p.id, "link"),
+          p.disabled ? "" : button("Add punch", "manual" + p.id, "link"),
+          p.disabled ? "" : button("Remove access", "disable" + p.id, "link"),
+        ]),
+      );
+    async function invite(d, name) {
+      const code = await api("invite", d);
+      await dashboard(
+        `One-time code for ${esc(name)}<div class="code">${code}</div>Expires in 7 days. Save it before leaving this screen.`,
+      );
+    }
+    submit((d) => invite(d, d.name));
+    staff
+      .filter((p) => !p.disabled)
+      .forEach((p) => {
+        listen("manual" + p.id, () => {
+          const options = {
+            off: ["in"],
+            working: ["lunch", "out"],
+            lunch: ["resume"],
+          }[p.state];
+          panel(
+            p.name,
+            "Add a missed punch",
+            form(
+              '<label>Action<select name="action">' +
+                options
+                  .map(
+                    (x) =>
+                      '<option value="' + x + '">' + actions[x] + "</option>",
+                  )
+                  .join("") +
+                "</select></label>" +
+                field("date", "Local time · " + esc(zone), "datetime-local") +
+                field("reason", "Reason"),
+              "Record punch",
+            ) + button("Cancel", "cancel", "link"),
+          );
+          listen("cancel", () => dashboard());
+          submit(async (d) => {
+            await api("manual", { id: p.id, ...d });
+            await dashboard("Punch recorded.");
+          });
+        });
+        listen("new" + p.id, () => {
+          if (
+            confirm("Disconnect the old phone and replace the previous code?")
+          )
+            return invite({ id: p.id }, p.name);
+        });
+        listen("disable" + p.id, async () => {
+          if (confirm("Remove access and keep payroll history?")) {
+            await api("disable", { id: p.id });
+            await dashboard();
+          }
+        });
+      });
+    return;
+  }
+  if (tab === "Settings") {
+    view.innerHTML =
+      `<div class="narrow"><h3>Business location</h3><p>${esc(profile.address)}<br>${esc(zone)}</p><p>${site ? "Within " + site.radius + " feet of " + site.lat.toFixed(5) + ", " + site.lon.toFixed(5) : "Location checks are off."}</p><p>Stand at your workplace to set the center. All stations in this kit use the same radius. Each clock and lunch action will require a location check.</p>` +
+      form(
+        field(
+          "radius",
+          "Allowed distance in feet",
+          "number",
+          `min="100" max="5000" value="${site?.radius || 300}"`,
+        ),
+        "Use current location and save",
+      ) +
+      (site ? button("Turn off location checks", "off", "outline") : "") +
+      "<h3>Stations</h3>" +
+      tags
+        .map(
+          (t, i) =>
+            `<p><a href="/clock/?tag=${t}">Station ${i + 1}</a> · ${t.slice(-6)}</p>`,
+        )
+        .join("") +
+      "</div>";
+    submit(async (d) => {
+      const location = await gps();
+      if (location.accuracy * 3.28084 > Number(d.radius))
+        throw Error(
+          "Location too imprecise. Enable precise location and retry.",
+        );
+      await api("location", { location, radius: Number(d.radius) });
+      await dashboard("Location saved.");
+    });
+    if (site)
+      listen("off", async () => {
+        await api("location");
+        await dashboard("Location checks are off.");
+      });
+    return;
+  }
+  view.innerHTML = `<div class="row"><h3>${day(days[0])} – ${day(days[6])}, ${fmt(days[6], { year: "numeric" })}</h3><div class="row">${button("Previous", "prev", "link")}${button("This week", "today", "link")}${button("Next", "next", "link")}</div></div><small>${esc(zone)}</small><div id="report"></div>`;
+  for (const [key, offset] of Object.entries({
+    prev: week - 1,
+    today: 0,
+    next: week + 1,
+  }))
+    listen(key, () => {
+      week = Math.max(-519, Math.min(519, offset));
+      return dashboard();
+    });
+  if (tab === "Timesheet") {
+    const decimal = (ms) => (ms / 3600000).toFixed(2);
+    $("report").innerHTML =
+      table(
+        [
+          "Employee",
+          ...days
+            .slice(0, 7)
+            .map((t) => fmt(t, { weekday: "short", day: "numeric" })),
+          "Hours",
+        ],
+        staff.map((p) => {
+          const totals = hours(p, data);
+          return [
+            esc(p.name) +
+              '<small class="noprint">' +
+              states[p.state] +
+              "</small>",
+            ...totals.map((ms) => (ms ? decimal(ms) : "–")),
+            "<strong>" +
+              decimal(totals.reduce((a, b) => a + b, 0)) +
+              "</strong>",
+          ];
+        }),
+      ) +
+      "<p>Decimal hours exclude lunch. Open shifts count through " +
+      day(data.now) +
+      " at " +
+      time(data.now) +
+      '.</p><div class="row">' +
+      button("Print timesheet", "print") +
+      button("Edit hours in Activity", "edit", "link") +
+      "</div>";
+    listen("print", () => window.print());
+    listen("edit", () => {
+      tab = "Activity";
+      return dashboard();
+    });
+  } else {
+    $("report").innerHTML = events.length
+      ? table(
+          ["Employee", "Action", "Business time", "Station", "Distance", ""],
+          events
+            .slice()
+            .reverse()
+            .map((e) => [
+              esc(staff.find((p) => p.id === e.person)?.name),
+              actions[e.action],
+              day(e.time) + " · " + time(e.time),
+              e.manual ? "Manager" : tags.indexOf(e.station) + 1,
+              e.distance === null
+                ? "Not checked"
+                : Math.round(e.distance) +
+                  " ft ± " +
+                  Math.ceil(e.accuracy) +
+                  " ft",
+              button("Edit", e._id, "link"),
+            ]),
+        )
+      : "<p>No activity this week.</p>";
+    events.forEach((e) =>
+      listen(e._id, () => {
+        panel(
+          actions[e.action],
+          "Edit time",
+          form(
+            field(
+              "date",
+              "Local time · " + esc(zone),
+              "datetime-local",
+              'value="' + local(e.time) + '"',
+            ) + field("reason", "Reason for correction"),
+            "Save correction",
+          ) + button("Cancel", "cancel", "link"),
+        );
+        listen("cancel", () => dashboard());
+        submit(async (d) => {
+          await api("edit", { ...d, id: e._id, before: e.time });
+          await dashboard("Correction saved.");
+        });
+      }),
+    );
+  }
+}
+async function start() {
+  if (path === "/buy") return buy();
+  if (path === "/setup") return setup();
+  if (path === "/employer") return employer();
+  if (path==="/clock"||path.startsWith("/clock/")) return clock();
+}
+start().catch(fail);
