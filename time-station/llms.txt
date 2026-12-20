@@ -1,3 +1,3 @@
 # Reimage Tech
 
-[Time Station](https://reimagebstech.com/) is a 3D-printed NFC and QR time clock for employers.
+[Time Station](https://reimagebstech.com/) lets employees tap or scan with their phones to clock in, record lunch breaks and clock out. Employers can review hours and print weekly timesheets.
