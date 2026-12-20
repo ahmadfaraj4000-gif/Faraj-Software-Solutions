@@ -31,12 +31,29 @@ a {
   color: #0066cc;
   text-decoration: none;
 }
-a:any-link {text-decoration:none}
-nav .brand:any-link {color:#071426}
-nav a.desktop:hover {color:#0066cc}
-#login:hover, a:not(.brand):not(.btn):not(.desktop):hover,button.link:hover,.tabs button:hover {color:#003e85}
-button.link:hover,.tabs button:hover{background:none}
-.choices label:hover span{border-color:#0877e8;color:#0066cc}
+a:any-link {
+  text-decoration: none;
+}
+nav .brand:any-link {
+  color: #071426;
+}
+nav a.desktop:hover {
+  color: #0066cc;
+}
+#login:hover,
+a:not(.brand):not(.btn):not(.desktop):hover,
+button.link:hover,
+.tabs button:hover {
+  color: #003e85;
+}
+button.link:hover,
+.tabs button:hover {
+  background: none;
+}
+.choices label:hover span {
+  border-color: #0877e8;
+  color: #0066cc;
+}
 header {
   border-bottom: 1px solid #07142612;
   background: #fff;
@@ -327,11 +344,10 @@ small {
 }
 .tabs button {
   color: var(--muted);
-
 }
 .tabs .selected {
-  font-weight:600;
-  color:#0066cc;
+  font-weight: 600;
+  color: #0066cc;
 }
 .scroll {
   overflow: auto;
@@ -533,7 +549,7 @@ select {
 }
 .choices {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 10px;
 }
 .choices label {
@@ -754,5 +770,38 @@ select {
   }
   #plan {
     margin-top: 8px;
+  }
+}
+
+.plans {
+  display: flex;
+  max-width: 700px;
+  margin: 38px auto;
+  justify-content: center;
+}
+.plans > div {
+  flex: 1;
+  padding: 0 6px;
+}
+.plans > div + div {
+  border-left: 1px solid #ffffff36;
+}
+.plans strong {
+  font-size: clamp(29px, 4vw, 42px);
+  font-weight: 600;
+}
+.price .terms {
+  font-size: 15px;
+  margin-bottom: 0;
+}
+@media (max-width: 600px) {
+  .plans h3 {
+    font-size: 18px;
+  }
+  .plans p {
+    font-size: 14px;
+  }
+  .price .terms {
+    font-size: 13px;
   }
 }

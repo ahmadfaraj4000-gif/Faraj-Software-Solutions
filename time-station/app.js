@@ -201,7 +201,7 @@ function buy() {
  <section class="kit">
  <div class="stage"><img src="/station.webp" alt="Blue Time Station with QR code"></div>
  <fieldset><legend>Stations for one business</legend><div class="choices">
- ${[1, 2, 3].map((q) => `<label><input type="radio" name="quantity" value="${q}" ${q === 1 ? "checked" : ""}><span>${q} station${q === 1 ? "" : "s"}<small>${money(q * 2999)}</small></span></label>`).join("")}
+ ${[1, 2].map((q) => `<label><input type="radio" name="quantity" value="${q}" ${q === (params.get("quantity") === "2" ? 2 : 1) ? "checked" : ""}><span>${q} station${q === 1 ? "" : "s"}<small>${money([0, 9999, 14999][q])}</small></span></label>`).join("")}
  </div></fieldset>
  <p id="plan" aria-live="polite"></p>
  </section>
@@ -237,29 +237,35 @@ function buy() {
         ? 1699
         : 0;
     $("plan").textContent =
-      money([0, 4999, 9998, 9999][q]) +
+      money([0, 4999, 9999][q]) +
       "/month starting at activation. " +
       (q > 1
         ? "All stations share one timesheet."
         : "Service is billed separately.");
     $("line").textContent = q + " × Time Station";
-    $("hardware").textContent = money(2999 * q);
+    $("hardware").textContent = money([0, 9999, 14999][q]);
     $("delivery").textContent = fee
       ? money(fee * q)
       : state.length === 2
         ? "Check state"
         : "Enter state";
-    $("subtotal").textContent = fee ? money((2999 + fee) * q) : "—";
+    $("subtotal").textContent = fee
+      ? money([0, 9999, 14999][q] + fee * q)
+      : "—";
   };
   $("form").oninput = update;
   $("form").onchange = update;
   update();
   submit(async (d) => {
     const quantity = Number(d.quantity);
-    const s = await api("order", { ...d, quantity });
+    const s = await api("order", {
+      ...d,
+      quantity,
+      hardware: [0, 9999, 14999][quantity],
+    });
     await pay(
       s,
-      `<p>${quantity} × Time Station · ${money(2999 * quantity)}<br>UPS Ground · ${money(s.freight)}<br>${esc(d.address)}, ${esc(d.city)}, ${esc(d.state)} ${esc(d.zip)}</p><small>Service billed separately at activation.</small>`,
+      `<p>${quantity} × Time Station · ${money([0, 9999, 14999][quantity])}<br>UPS Ground · ${money(s.freight)}<br>${esc(d.address)}, ${esc(d.city)}, ${esc(d.state)} ${esc(d.zip)}</p><small>Service billed separately at activation.</small>`,
       receipt,
     );
   });
