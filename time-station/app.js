@@ -108,10 +108,9 @@ async function pay(session, summary, complete) {
   panel(
     "Secure checkout",
     "Payment",
-    summary +
-      '<h3>Billing address</h3><div id="billing"></div><h3>Card details</h3><div id="card"></div>' +
-      button("Loading…", "pay"),
+    '<div class="purchase"><section><h3>Billing address</h3><div id="billing"></div></section><section><h3>Card details</h3><div id="card"></div>'+summary+button("Loading…","pay")+'</section></div>', 
   );
+  main.className="shop";
   $("pay").disabled = true;
   await new Promise((resolve, reject) => {
     const s = document.createElement("script");
@@ -186,48 +185,56 @@ async function receipt(id) {
       : "<p>Refresh to check the status before placing another order.</p>",
   );
 }
-function buy() {
-  if (params.has("order")) return receipt(params.get("order"));
-  panel(
-    "Step 1 of 2",
-    "Order Time Station",
-    `<div class="total row"><img src="/station.webp" alt="Time Station"><div><strong>$29.99 each</strong><small>Plus shipping and tax</small></div></div>` +
-      form(
-        '<label>Stations for one business<select name="quantity" id="qty"><option value="1">1 station · $29.99</option><option value="2">2 stations · $59.98</option><option value="3">3 stations · $89.97</option></select></label><p id="plan"></p><h3>UPS Ground shipping</h3><p>Per station · $14.99 in New England, New York, New Jersey and Pennsylvania. $16.99 elsewhere in the contiguous US.</p>' +
-          field("name", "Recipient") +
-          field("email", "Email", "email") +
-          field("address", "Street address and suite") +
-          field("city", "City") +
-          '<div class="row">' +
-          field("state", "US state", "text", 'maxlength="2" placeholder="CT"') +
-          field(
-            "zip",
-            "ZIP code",
-            "text",
-            'inputmode="numeric" pattern="[0-9]{5}"',
-          ) +
-          '</div><label><input type="checkbox" name="residential"> Residential address</label>',
-        "Get shipping rate",
-      ),
-  );
-  const plan = () =>
-    ($("plan").textContent =
-      money([0, 4999, 9998, 9999][$("qty").value]) +
-      "/month for service, starting when you activate. One shared timesheet.");
-  $("qty").onchange = plan;
-  plan();
-  submit(async (d) => {
-    const quantity = Number(d.quantity),
-      freight = await api("quote",{...d,quantity})
-    panel("Order summary","Review your order",`<div class="total">${quantity} × Time Station · ${money(2999*quantity)}<p>UPS Ground · ${money(freight)}</p><strong>Subtotal · ${money(2999*quantity+freight)}</strong><small>Applicable tax calculated at payment.</small></div><p>${esc(d.name)}<br>${esc(d.address)}<br>${esc(d.city)}, ${esc(d.state)} ${esc(d.zip)}</p>`+button("Continue to payment","payment")+button("Edit shipping","edit","link"))
-    listen("edit",async()=>{await buy();for(const [k,v] of Object.entries(d)){const input=$("form").elements.namedItem(k);if(input.type==="checkbox")input.checked=true;else input.value=v}$("qty").dispatchEvent(new Event("change"))})
-    listen("payment",async()=>{const s=await api("order",{...d,quantity});
-    await pay(
-      s,
-      `<p>${quantity} × Time Station · ${money(2999 * quantity)}<br>UPS Ground · ${money(s.freight)}<br>${esc(d.address)}, ${esc(d.city)}, ${esc(d.state)} ${esc(d.zip)}</p><small>Service billed separately at activation.</small>`,
-      receipt,
-    );})
-  });
+function buy(){
+ if(params.has("order"))return receipt(params.get("order"))
+ document.title="Order Time Station | Reimage Tech"
+ main.className="shop"
+ main.innerHTML=`<h1>Order Time Station</h1>
+ <form id="form" class="purchase">
+ <section class="kit">
+ <div class="stage"><img src="/station.webp" alt="Blue Time Station with QR code"></div>
+ <fieldset><legend>Stations for one business</legend><div class="choices">
+ ${[1,2,3].map(q=>`<label><input type="radio" name="quantity" value="${q}" ${q===1?'checked':''}><span>${q} station${q===1?'':'s'}<small>${money(q*2999)}</small></span></label>`).join("")}
+ </div></fieldset>
+ <p id="plan" aria-live="polite"></p>
+ </section>
+ <section class="shipping">
+ <h2>Shipping details</h2>
+ <div class="address">
+ ${field('name','Recipient','text','autocomplete="shipping name"')}
+ ${field('email','Email','email','autocomplete="email"')}
+ ${field('address','Street address and suite','text','autocomplete="shipping street-address"')}
+ ${field('city','City','text','autocomplete="shipping address-level2"')}
+ ${field('state','State','text','maxlength="2" placeholder="CT" autocomplete="shipping address-level1" autocapitalize="characters"')}
+ ${field('zip','ZIP code','text','inputmode="numeric" pattern="[0-9]{5}" autocomplete="shipping postal-code"')}
+ </div>
+ <label class="residence"><input type="checkbox" name="residential">Residential address</label>
+ <div class="charges" aria-live="polite">
+ <div class="row"><span id="line"></span><span id="hardware"></span></div>
+ <div class="row"><span>UPS Ground</span><span id="delivery"></span></div>
+ <div class="row"><strong>Subtotal before tax</strong><strong id="subtotal"></strong></div>
+ </div>
+ <button>Continue to payment</button>
+ <small>Shipping per station is $14.99 in New England, NY, NJ and PA, and $16.99 elsewhere in the contiguous US.</small>
+ <div class="error" id="message" role="alert"></div>
+ </section></form>`
+ const update=()=>{
+ const f=$('form').elements,q=Number(f.quantity.value),state=f.state.value.trim().toUpperCase()
+ const fee="CT ME MA NH RI VT NJ NY PA".split(' ').includes(state)?1499:"AL AZ AR CA CO DE DC FL GA ID IL IN IA KS KY LA MD MI MN MS MO MT NE NV NM NC ND OH OK OR SC SD TN TX UT VA WA WV WI WY".split(' ').includes(state)?1699:0
+ $('plan').textContent=money([0,4999,9998,9999][q])+'/month starting at activation. '+(q>1?'All stations share one timesheet.':'Service is billed separately.')
+ $('line').textContent=q+' × Time Station'
+ $('hardware').textContent=money(2999*q)
+ $('delivery').textContent=fee?money(fee*q):state.length===2?'Check state':'Enter state'
+ $('subtotal').textContent=fee?money((2999+fee)*q):'—'
+ }
+ $('form').oninput=update
+ $('form').onchange=update
+ update()
+ submit(async d=>{
+ const quantity=Number(d.quantity)
+ const s=await api('order',{...d,quantity})
+ await pay(s,`<p>${quantity} × Time Station · ${money(2999*quantity)}<br>UPS Ground · ${money(s.freight)}<br>${esc(d.address)}, ${esc(d.city)}, ${esc(d.state)} ${esc(d.zip)}</p><small>Service billed separately at activation.</small>`,receipt)
+ })
 }
 const email = field("email", "Email", "email", 'autocomplete="email"');
 const password = (type) =>
