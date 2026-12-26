@@ -291,7 +291,7 @@ async function receipt(id) {
     "Time Station",
     paid ? "Order confirmed" : "Payment pending",
     paid
-      ? "<p>Scan the setup QR code on the package when it arrives to activate your station.</p>"
+      ? "<p>When your station arrives, scan its QR code to start setup.</p>"
       : "<p>Refresh to check the status before placing another order.</p>",
   );
 }
@@ -418,19 +418,26 @@ function signIn() {
     await employer();
   });
 }
-function setup() {
-  const claim = location.hash.slice(1) || sessionStorage.claim;
+function setup(plate = null) {
+  const claim = plate ? null : location.hash.slice(1) || sessionStorage.claim;
+  const direct = !!(plate || claim);
+  const needsOrder = !claim && !plate?.retail;
+  const steps = direct ? 3 : 4;
   if (claim) {
     sessionStorage.claim = claim;
     history.replaceState(null, "", "/setup/");
   }
   panel(
-    "Step 1 of 4 · Account",
+    `Step 1 of ${steps} · Account`,
     "Create your account",
     form(
-      (claim
-        ? ""
-        : "<p>Use the email from your Time Station order. Have your station ready to scan.</p>") +
+      (plate?.retail
+        ? "<p>Employer setup for this Time Station. Use your business email.</p>"
+        : claim
+          ? ""
+          : plate
+            ? "<p>Use the email from your Time Station order.</p>"
+            : "<p>Use the email from your Time Station order. Have your station ready to scan.</p>") +
         field("owner", "Your name") +
         email +
         password("new") +
@@ -444,13 +451,13 @@ function setup() {
       ...new Set([current, ...Intl.supportedValuesOf("timeZone")]),
     ];
     panel(
-      "Step 2 of 4 · Business",
+      `Step 2 of ${steps} · Business`,
       "Where do you work?",
       form(
         field("business", "Business name") +
           field("phone", "Business phone", "tel") +
           field("address", "Full business address") +
-          (claim
+          (!needsOrder
             ? ""
             : field(
                 "zip",
@@ -461,12 +468,18 @@ function setup() {
           '<label>Payroll time zone<select name="zone">' +
           zones.map((z) => "<option>" + esc(z) + "</option>").join("") +
           "</select></label>",
-        claim ? "Continue to activation" : "Create account and connect station",
+        direct
+          ? "Continue to activation"
+          : "Create account and connect station",
       ) + button("Back", "back", "link"),
     );
-    listen("back", setup);
+    listen("back", () => setup(plate));
     submit(async (profile) => {
-      await api("register", { ...credentials, ...profile, claim });
+      await api("register", {
+        ...credentials,
+        ...profile,
+        ...(plate ? { tag: plate.tag } : { claim }),
+      });
       delete sessionStorage.claim;
       location.replace("/employer");
     });
@@ -637,7 +650,7 @@ async function employer() {
     return;
   }
   panel(
-    "Step 4 of 4 · Activation",
+    "Activation",
     "Start your subscription",
     summary +
       button("Continue to payment", "activate") +
@@ -659,6 +672,25 @@ async function employer() {
 async function clock() {
   const tag = path.split("/")[2] || params.get("tag"),
     a = await api("clock", { tag });
+  if (a.status === "setup") return setup({ tag, retail: a.retail });
+  if (a.status === "activation")
+    return panel(
+      "Time Station",
+      "Finish activation",
+      '<p>This station is linked to an employer. Sign in to finish payment.</p><a href="/employer/">Employer sign in</a>',
+    );
+  if (a.status === "inactive")
+    return panel(
+      "Time Station",
+      "Station inactive",
+      '<p>Contact your employer to restore service.</p><a href="/employer/">Employer sign in</a>',
+    );
+  if (a.status === "legacy")
+    return panel(
+      "Time Station",
+      "Activate your station",
+      "<p>Scan the private setup code supplied with this station.</p>",
+    );
   zone = a.zone;
   $("login").hidden = true;
   if (!a.name) {
