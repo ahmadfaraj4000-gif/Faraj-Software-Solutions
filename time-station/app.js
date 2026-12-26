@@ -411,7 +411,7 @@ function signIn() {
     "Time Station",
     "Employer sign in",
     form(email + password("current"), "Sign in") +
-      "<p>New employer? Scan the setup QR code on the back of your package.</p>",
+      '<p>New employer? <a href="/setup/">Set up your Time Station</a></p>',
   );
   submit(async (d) => {
     await api("login", d);
@@ -420,24 +420,23 @@ function signIn() {
 }
 function setup() {
   const claim = location.hash.slice(1) || sessionStorage.claim;
-  if (!claim)
-    return panel(
-      "Time Station",
-      "Activate your station",
-      '<p>Scan the QR code on the back of the packaging to start.</p><a href="/employer">Already started? Sign in</a>',
-    );
-  sessionStorage.claim = claim;
-  history.replaceState(null, "", "/setup");
+  if (claim) {
+    sessionStorage.claim = claim;
+    history.replaceState(null, "", "/setup/");
+  }
   panel(
-    "Step 1 of 3 · Account",
+    "Step 1 of 4 · Account",
     "Create your account",
     form(
-      field("owner", "Your name") +
+      (claim
+        ? ""
+        : "<p>Use the email from your Time Station order. Have your station ready to scan.</p>") +
+        field("owner", "Your name") +
         email +
         password("new") +
         "<p>Use at least 12 characters.</p>",
       "Continue",
-    ),
+    ) + '<p>Already connected? <a href="/employer/">Sign in</a></p>',
   );
   submit((credentials) => {
     const current = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -445,16 +444,24 @@ function setup() {
       ...new Set([current, ...Intl.supportedValuesOf("timeZone")]),
     ];
     panel(
-      "Step 2 of 3 · Business",
+      "Step 2 of 4 · Business",
       "Where do you work?",
       form(
         field("business", "Business name") +
           field("phone", "Business phone", "tel") +
           field("address", "Full business address") +
+          (claim
+            ? ""
+            : field(
+                "zip",
+                "Shipping ZIP from your order",
+                "text",
+                'inputmode="numeric" maxlength="5" pattern="[0-9]{5}"',
+              )) +
           '<label>Payroll time zone<select name="zone">' +
           zones.map((z) => "<option>" + esc(z) + "</option>").join("") +
           "</select></label>",
-        "Continue to activation",
+        claim ? "Continue to activation" : "Create account and connect station",
       ) + button("Back", "back", "link"),
     );
     listen("back", setup);
@@ -464,6 +471,134 @@ function setup() {
       location.replace("/employer");
     });
   });
+}
+function connectStation(account) {
+  panel(
+    "Step 3 of 4 · Station",
+    "Connect your Time Station",
+    `<p>Scan the QR code on the station face. For a two-station kit, scan either plate to connect both.</p>
+    <p>Purchase email · ${esc(account.email)}</p>
+    <video id="preview" playsinline muted hidden style="width:100%;border-radius:12px"></video>
+    ${button("Scan station QR code", "scan")}
+    <details><summary>Use a photo or station link</summary>
+    <label>Choose a photo of the station QR code<input type="file" accept="image/*" id="photo"></label>
+    <p>Or copy the link from your phone’s QR scanner and paste it here.</p>
+    ${form(field("url", "Station link", "url"), "Connect station")}</details>
+    <p><a href="/setup/">Change setup details</a></p>`,
+  );
+  const video = $("preview"),
+    canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  let timer,
+    running = false,
+    busy = false;
+  function stop() {
+    running = false;
+    clearTimeout(timer);
+    video.srcObject?.getTracks().forEach((track) => track.stop());
+    video.srcObject = null;
+    video.hidden = true;
+    $("scan").textContent = "Scan station QR code";
+  }
+  window.addEventListener("pagehide", stop, { once: true });
+  async function connect(raw) {
+    if (busy) return;
+    stop();
+    const url = URL.canParse(raw) && new URL(raw);
+    const tag = url && url.searchParams.get("tag");
+    if (
+      !url ||
+      url.origin !== location.origin ||
+      !/^\/clock\/?$/.test(url.pathname) ||
+      !/^[a-f0-9]{24}$/.test(tag)
+    )
+      throw Error(
+        "Scan the QR code on your Time Station plate, not the packaging.",
+      );
+    busy = true;
+    try {
+      await api("connect", { tag });
+      location.reload();
+    } catch (e) {
+      busy = false;
+      throw e;
+    }
+  }
+  async function decoder() {
+    if (window.jsQR) return;
+    await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "/jsQR.js";
+      script.onload = resolve;
+      script.onerror = () =>
+        reject(
+          Error("Could not load the scanner. Paste the station link instead."),
+        );
+      document.head.append(script);
+    });
+  }
+  function decode(source, w, h) {
+    if (!w || !h) return;
+    const scale = Math.min(1, 1200 / Math.max(w, h));
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    return window.jsQR(pixels.data, pixels.width, pixels.height)?.data;
+  }
+  function frame() {
+    if (!running) return;
+    try {
+      const raw = decode(video, video.videoWidth, video.videoHeight);
+      if (raw) return connect(raw).catch(fail);
+      timer = setTimeout(frame, 200);
+    } catch (e) {
+      stop();
+      fail(e);
+    }
+  }
+  listen("scan", async () => {
+    if (running) return stop();
+    running = true;
+    try {
+      await decoder();
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+      });
+      if (!running) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      video.srcObject = stream;
+      video.hidden = false;
+      await video.play();
+      $("scan").textContent = "Stop camera";
+      frame();
+    } catch {
+      stop();
+      throw Error(
+        "Camera unavailable. Allow camera access, choose a photo or paste the station link.",
+      );
+    }
+  });
+  listen(
+    "photo",
+    async (el) => {
+      stop();
+      const file = el.files[0];
+      if (!file) return;
+      el.value = "";
+      await decoder();
+      const img = await createImageBitmap(file);
+      const raw = decode(img, img.width, img.height);
+      img.close();
+      if (!raw)
+        throw Error("No QR code found. Try a clearer photo of the plate.");
+      await connect(raw);
+    },
+    "change",
+  );
+  submit(({ url }) => connect(url));
 }
 async function employer() {
   let a;
@@ -480,6 +615,7 @@ async function employer() {
     await api("logout");
     location.href = "/employer";
   };
+  if (a.pending) return connectStation(a);
   if (a.active) {
     history.replaceState(null, "", "/employer");
     return dashboard();
@@ -501,7 +637,7 @@ async function employer() {
     return;
   }
   panel(
-    "Step 3 of 3 · Activation",
+    "Step 4 of 4 · Activation",
     "Start your subscription",
     summary +
       button("Continue to payment", "activate") +
