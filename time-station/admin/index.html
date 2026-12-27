@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="station-api" content="https://adamant-poodle-900.convex.site" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://adamant-poodle-900.convex.site; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <link rel="icon" href="/logo.png" />
+    <link rel="stylesheet" href="./owner.css?v=109561c48f0c" />
+    <title>Time Station Admin · Reimage Tech</title>
+    <script defer src="./owner.js?v=109561c48f0c"></script>
+  </head>
+  <body>
+    <main>
+      <section id="login">
+        <a class="logo" href="/"
+          ><img width="54" height="54" alt="" src="/logo.png" />Reimage Tech</a
+        >
+        <h1>Admin portal</h1>
+        <form id="credentials" method="post">
+          <label
+            >Username<input
+              name="username"
+              required
+              autocomplete="username"
+              autocapitalize="off"
+              spellcheck="false"
+          /></label>
+          <label
+            >Password<input
+              name="password"
+              required
+              type="password"
+              autocomplete="current-password"
+          /></label>
+          <button class="primary">Sign in</button>
+        </form>
+        <p id="error" role="alert"></p>
+      </section>
+      <section id="portal" hidden>
+        <aside>
+          <a class="brand" href="/" aria-label="Reimage Tech home"
+            ><img src="/logo.png" width="40" height="40" alt="" /><span
+              >Reimage Tech<small>Admin portal</small></span
+            ></a
+          >
+          <button id="collapse" aria-controls="tabs"></button>
+          <nav id="tabs" aria-label="Records"></nav>
+          <div class="bottom">
+            <button id="logout" aria-label="Sign out" title="Sign out">
+              <span>Sign out</span>
+            </button>
+          </div>
+        </aside>
+        <div class="content">
+          <div class="bar">
+            <div class="search">
+              <input
+                type="search"
+                id="search"
+                placeholder="Search all records"
+                aria-label="Search all records"
+              />
+            </div>
+            <div id="actions">
+              <button
+                id="refresh"
+                title="Refresh records"
+                aria-label="Refresh records"
+              ></button>
+              <button
+                id="bell"
+                title="Needs attention"
+                aria-label="Needs attention"
+                aria-expanded="false"
+                aria-controls="alerts"
+              ></button>
+              <section id="alerts" hidden></section>
+            </div>
+          </div>
+          <div class="workspace">
+            <div class="heading">
+              <h1 id="title">All records</h1>
+              <span id="summary"></span
+              ><select id="filter" aria-label="Filter by status"></select>
+            </div>
+            <div class="card">
+              <div id="results"></div>
+              <div class="pager">
+                <span id="count"></span><button id="prev">Previous</button
+                ><button id="next">Next</button>
+              </div>
+            </div>
+            <div id="sync" role="status"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <dialog id="details">
+      <div class="dialogHead">
+        <b>Record details</b
+        ><button id="close" aria-label="Close details">×</button>
+      </div>
+      <div id="record"></div>
+    </dialog>
+  </body>
+</html>
