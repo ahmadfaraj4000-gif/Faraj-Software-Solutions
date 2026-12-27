@@ -692,7 +692,6 @@ async function clock() {
       "<p>Scan the private setup code supplied with this station.</p>",
     );
   zone = a.zone;
-  $("login").hidden = true;
   if (!a.name) {
     panel(
       a.business,

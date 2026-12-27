@@ -37,11 +37,8 @@ a:any-link {
 nav .brand:any-link {
   color: #071426;
 }
-nav a.desktop:hover {
-  color: #0066cc;
-}
 #login:hover,
-a:not(.brand):not(.btn):not(.desktop):hover,
+a:not(.brand):not(.btn):hover,
 button.link:hover,
 .tabs button:hover {
   color: #003e85;
@@ -69,7 +66,7 @@ footer {
 }
 header nav {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr auto;
   align-items: center;
   max-width: 1130px;
   margin: auto;
@@ -389,7 +386,7 @@ td button {
   max-width: 480px;
 }
 @media (max-width: 720px) {
-  nav {
+  header nav {
     padding: 0 14px;
     height: 56px;
     gap: 6px;
@@ -403,9 +400,6 @@ td button {
   }
   #login {
     font-size: 13px;
-  }
-  .desktop {
-    display: none;
   }
   .hero h1 {
     font-size: 32px;
@@ -1020,47 +1014,6 @@ main:has(#employee:target) [href="#employer"] {
   top: 0;
   z-index: 10;
 }
-.site-links {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-}
-.site-links a {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  border-bottom: 2px solid transparent;
-}
-.site-links a[aria-current] {
-  color: #0066cc;
-  border-color: currentColor;
-}
 .guide-home {
   padding: 0 0 40px;
-}
-@media (max-width: 800px) {
-  header nav {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 0;
-    height: auto;
-    padding: 0 14px;
-  }
-  header .brand {
-    min-height: 54px;
-  }
-  .site-links {
-    grid-row: 2;
-    grid-column: 1 / -1;
-    justify-content: center;
-    gap: clamp(6px, 5vw - 8px, 24px);
-    border-top: 1px solid var(--line);
-  }
-  .site-links a {
-    font-size: 14px;
-    padding: 0 4px;
-  }
-  .guide section {
-    scroll-margin-top: 440px;
-  }
 }
