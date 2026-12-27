@@ -909,3 +909,105 @@ select {
     margin-bottom: 6px;
   }
 }
+.intro h1 {
+  font-size: clamp(30px, 3.4vw, 46px);
+}
+.owner-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  padding: 32px 16px;
+  color: var(--muted);
+  text-align: center;
+}
+.intro .owner-link {
+  padding-bottom: 0;
+}
+.guide-heading {
+  padding: clamp(36px, 5vw, 68px) 14px 32px;
+}
+.guide-heading p {
+  max-width: 560px;
+  font-size: clamp(17px, 2vw, 21px);
+  line-height: 1.45;
+  margin: 16px auto 24px;
+}
+.guide-heading .actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.guide-heading .btn {
+  border: 1px solid #0066cc;
+  background: #0066cc;
+}
+main:not(:has(#employee:target)) [href="#employee"],
+main:has(#employee:target) [href="#employer"] {
+  background: white;
+  color: #0066cc;
+}
+.guide {
+  max-width: 740px;
+  margin: auto;
+  padding: 40px 20px 64px;
+}
+.guide section {
+  scroll-margin-top: 340px;
+}
+.guide h2 {
+  font-size: clamp(26px, 3vw, 34px);
+}
+.guide ol {
+  list-style: none;
+  counter-reset: step;
+  padding: 0;
+}
+.guide li {
+  counter-increment: step;
+  border-top: 1px solid var(--line);
+  position: relative;
+  padding: 20px 0 20px 48px;
+}
+.guide li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 18px;
+  width: 32px;
+  line-height: 32px;
+  text-align: center;
+  border-radius: 50%;
+  background: #e5f1ff;
+  color: #005dbb;
+  font-weight: 600;
+}
+.guide h3 {
+  font-size: 20px;
+  margin: 0;
+}
+.guide li p,
+.guide aside p {
+  margin: 6px 0 0;
+}
+.guide aside {
+  background: #f2f8ff;
+  padding: 22px;
+  border-radius: 16px;
+}
+@supports selector(:has(*)) {
+  @media screen {
+    .guide #employee:not(:target),
+    .guide:has(#employee:target) #employer {
+      display: none;
+    }
+  }
+}
+@media print {
+  .guide-heading .actions {
+    display: none;
+  }
+  .guide li {
+    break-inside: avoid;
+  }
+}

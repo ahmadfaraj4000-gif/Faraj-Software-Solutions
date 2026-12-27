@@ -1,72 +1,151 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Time Station setup | RE IMAGE</title>
-<meta name="description" content="Activate your Time Station, invite employees, connect your phone and record a shift.">
-<link rel="canonical" href="https://reimagebstech.com/time-station/">
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#f5f8fc;color:#10294a;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-main,footer{width:min(100% - 32px,680px);margin:auto}
-header{display:flex;align-items:center;gap:12px;padding:26px 0 20px;font-weight:700;letter-spacing:.02em}
-header img{width:40px;height:40px;object-fit:contain}
-header span{padding-left:12px;border-left:1px solid #b0bece}
-h1{font-size:clamp(30px,5vw,42px);line-height:1.12;margin:12px 0;letter-spacing:-.035em}
-p{margin:0;color:#3b526e}
-nav{display:grid;grid-template-columns:1fr 1fr;gap:5px;border-radius:15px;background:#e1eaf6;padding:5px;margin:24px 0 16px}
-nav a{text-align:center;font-weight:650;padding:12px 3px;font-size:clamp(14px,3.8vw,17px);text-decoration:none;color:#174c86;border-radius:11px}
-nav a:first-child,main:has(#employee:target) nav a:last-child{background:#1154ad;color:white}
-main:has(#employee:target) nav a:first-child{background:none;color:#174c86}
-section{background:white;border:1px solid #dbe4ee;border-radius:20px;padding:clamp(16px,4vw,30px);margin:12px 0;scroll-margin-top:220px}
-@supports selector(:has(*)){
- #employee{display:none}
- #employee:target{display:block}
- main:has(#employee:target) #employer{display:none}
-}
-h2{font-size:23px;margin:0 0 6px;letter-spacing:-.02em}
-ol{list-style:none;counter-reset:step;padding:0;margin:20px 0 0}
-li{counter-increment:step;border-top:1px solid #e3eaf2;position:relative;padding:17px 0 17px 41px}
-li:before{content:counter(step);position:absolute;top:17px;left:0;width:29px;text-align:center;line-height:29px;border-radius:50%;color:#104da0;background:#e7f1ff;font-size:15px;font-weight:700}
-h3{font-size:18px;margin:0 0 4px}
-li p,aside{font-size:16px}
-aside{background:#eff5ff;padding:15px;border-radius:12px}
-a{color:#084fa9;text-underline-offset:3px}
-footer{display:flex;justify-content:space-between;padding:12px 0 38px;font-size:14px}
-@media print{nav{display:none}main section#employee,main section#employer{display:block!important}li{break-inside:avoid}}
-</style>
-</head>
-<body>
-<main>
-<header><img src="/logo.png" alt="RE IMAGE"><span>TIME STATION</span></header>
-<h1>Time Station setup</h1>
-<p>The packaging code opens this guide. Use the QR code on the <strong>station itself</strong> to set up your business or clock in.</p>
-<nav aria-label="Choose your role"><a href="#employer">Employer setup</a><a href="#employee">Employee setup</a></nav>
-<section id="employer">
-<h2>Activate your station</h2>
-<p>Have your phone and business details ready.</p>
-<ol>
-<li><h3>Scan the station</h3><p>Unpack the station. Point your phone’s camera at the QR code on the front and open the link.</p></li>
-<li><h3>Create your account</h3><p>Enter your name, business email and a password of 12–128 characters. Tap <strong>Continue</strong>.</p><p>Ordered online? Use your order email and five-digit shipping ZIP. For a two-station kit, scanning either station connects both.</p></li>
-<li><h3>Link your business</h3><p>Enter your business name, phone number and full address. Check the payroll time zone, then tap <strong>Continue to activation</strong> to link your account.</p></li>
-<li><h3>Activate your plan</h3><p>Review the monthly subscription. Tap <strong>Continue to payment</strong> and complete payment. When the dashboard opens, mount the station where employees can reach it.</p></li>
-<li><h3>Add employees</h3><p>Open <strong>Employees</strong>, enter a name and select <strong>Generate code</strong>. Save the six-digit code before leaving the screen and share it privately with that employee. Repeat for each person. Each code works once and expires in seven days.</p></li>
-</ol>
-<aside><strong>Already linked your station?</strong><p>To finish payment, scan the station again and select <strong>Employer sign in</strong>. To manage an active account, open the <a href="https://reimagebstech.com/employer/">employer dashboard</a>.</p></aside>
-</section>
-<section id="employee">
-<h2>Connect your phone</h2>
-<p>Ask your employer for your six-digit code before your first shift.</p>
-<ol>
-<li><h3>Scan or tap</h3><p>On your own phone, scan the QR code on the station or hold your phone near it to use NFC. Open the link.</p></li>
-<li><h3>Pair once</h3><p>Enter your six-digit code and tap <strong>Connect</strong>. Allow precise location if prompted.</p></li>
-<li><h3>Clock in</h3><p>Select <strong>Clock in</strong>, then tap <strong>Confirm</strong>. Wait for confirmation that your time was recorded.</p></li>
-<li><h3>Take lunch or clock out</h3><p>Scan or tap the station again using the same phone and browser. Choose the lunch or clock-out action, confirm it and check that it was recorded.</p></li>
-</ol>
-<aside><strong>New phone or expired code?</strong><p>Ask your employer for a new code. Each code works once for seven days. A replacement disconnects your previous device.</p></aside>
-</section>
-</main>
-<footer><a href="/">RE IMAGE</a></footer>
-</body>
+  <head>
+<meta name="station-api" content="https://adamant-poodle-900.convex.site">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; script-src 'self' https://js.stripe.com; frame-src https://*.stripe.com https://*.stripe.network; connect-src 'self' https://adamant-poodle-900.convex.site https://*.stripe.com https://*.stripe.network; img-src 'self' data: https://*.stripe.com; style-src 'self' 'unsafe-inline'">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Set up your Time Station | Reimage Tech</title>
+    <meta
+      name="description"
+      content="Activate your Time Station, add employees, connect your phone and record a shift."
+    />
+    <link rel="icon" href="/logo.png" />
+    <link rel="stylesheet" href="/site.css?v=553d81ef6b" />
+    <link rel="canonical" href="https://reimagebstech.com/time-station/" />
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a class="brand" href="/"><img src="/logo.png" alt="" />Reimage Tech</a
+        ><a href="/learn-more/" class="desktop">Time Station</a
+        ><a id="login" href="/employer/">Employer sign in</a>
+      </nav>
+    </header>
+    <main id="main">
+      <div class="hero guide-heading">
+        <h1>Set up your Time&nbsp;Station</h1>
+        <p>
+          The QR code on the box opens this guide. To get started, tap or scan
+          the <strong>station itself</strong>.
+        </p>
+        <div class="actions">
+          <a class="btn" href="#employer">Employer setup</a>
+          <a class="btn" href="#employee">Employee setup</a>
+        </div>
+      </div>
+      <div class="guide">
+        <section id="employer">
+          <h2>Activate your station</h2>
+          <p>Have your phone and business details ready.</p>
+          <ol>
+            <li>
+              <h3>Scan the station</h3>
+              <p>
+                Unpack the station. Scan the QR code on the front or tap the
+                station with your NFC-enabled phone. Open the link.
+              </p>
+            </li>
+            <li>
+              <h3>Create your account</h3>
+              <p>
+                Enter your name, business email and a password of 12–128
+                characters. Tap <strong>Continue</strong>.
+              </p>
+              <p>
+                Ordered online? Use your order email and five-digit shipping
+                ZIP. For a two-station kit, scanning either station connects
+                both.
+              </p>
+            </li>
+            <li>
+              <h3>Link your business</h3>
+              <p>
+                Enter your business name, phone number and full address. Check
+                the payroll time zone, then tap
+                <strong>Continue to activation</strong> to link your account.
+              </p>
+            </li>
+            <li>
+              <h3>Activate your plan</h3>
+              <p>
+                Review the monthly subscription. Tap
+                <strong>Continue to payment</strong> and complete payment. When
+                the dashboard opens, mount the station where employees can reach
+                it.
+              </p>
+            </li>
+            <li>
+              <h3>Add employees</h3>
+              <p>
+                Open <strong>Employees</strong>, enter a name and select
+                <strong>Generate code</strong>. Save the six-digit code before
+                leaving the screen and share it privately with that employee.
+                Repeat for each person. Each code works once and expires in
+                seven days.
+              </p>
+            </li>
+          </ol>
+          <aside>
+            <strong>Already linked your station?</strong>
+            <p>
+              To finish payment, scan the station again and select
+              <strong>Employer sign in</strong>. To manage an active account,
+              open the <a href="/employer/">employer dashboard</a>.
+            </p>
+          </aside>
+        </section>
+        <section id="employee">
+          <h2>Connect your phone</h2>
+          <p>
+            Ask your employer for your six-digit code before your first shift.
+          </p>
+          <ol>
+            <li>
+              <h3>Scan or tap</h3>
+              <p>
+                On your own phone, scan the QR code on the station or hold your
+                phone near it to use NFC. Open the link.
+              </p>
+            </li>
+            <li>
+              <h3>Pair once</h3>
+              <p>
+                Enter your six-digit code and tap <strong>Connect</strong>.
+                Allow precise location if prompted.
+              </p>
+            </li>
+            <li>
+              <h3>Clock in</h3>
+              <p>
+                Select <strong>Clock in</strong>, then tap
+                <strong>Confirm</strong>. Wait for confirmation that your time
+                was recorded.
+              </p>
+            </li>
+            <li>
+              <h3>Take lunch or clock out</h3>
+              <p>
+                Scan or tap the station again using the same phone and browser.
+                Choose the lunch or clock-out action, confirm it and check that
+                it was recorded.
+              </p>
+            </li>
+          </ol>
+          <aside>
+            <strong>New phone or expired code?</strong>
+            <p>
+              Ask your employer for a new code. Each code works once and expires
+              in seven days. A replacement disconnects your previous device.
+            </p>
+          </aside>
+        </section>
+      </div>
+    </main>
+    <footer>
+      Reimage Tech &nbsp; · &nbsp;
+      <a href="https://reimagebs.com">Reimage Business Solutions</a>
+    </footer>
+  </body>
 </html>
