@@ -12,15 +12,22 @@
       content="Activate your Time Station, add employees, connect your phone and record a shift."
     />
     <link rel="icon" href="/logo.png" />
-    <link rel="stylesheet" href="/site.css?v=553d81ef6b" />
+    <link rel="stylesheet" href="/site.css?v=f70846d4d9" />
     <link rel="canonical" href="https://reimagebstech.com/time-station/" />
   </head>
   <body>
-    <header>
-      <nav>
-        <a class="brand" href="/"><img src="/logo.png" alt="" />Reimage Tech</a
-        ><a href="/learn-more/" class="desktop">Time Station</a
-        ><a id="login" href="/employer/">Employer sign in</a>
+    <header class="site-header">
+      <nav aria-label="Main">
+        <a class="brand" href="/" aria-label="Reimage Tech home"
+          ><img src="/logo.png" alt="" />Reimage Tech</a
+        >
+        <div class="site-links">
+          <a href="/">Home</a>
+          <a href="/learn-more/">How it works</a>
+          <a href="/time-station/" aria-current="page">Setup</a>
+          <a href="/buy/">Buy</a>
+        </div>
+        <a id="login" href="/employer/">Employer sign in</a>
       </nav>
     </header>
     <main id="main">
@@ -141,6 +148,9 @@
             </p>
           </aside>
         </section>
+      </div>
+      <div class="actions guide-home">
+        <a class="btn outline" href="/">← Back to home</a>
       </div>
     </main>
     <footer>

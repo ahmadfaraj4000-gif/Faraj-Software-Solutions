@@ -1011,3 +1011,53 @@ main:has(#employee:target) [href="#employer"] {
     break-inside: avoid;
   }
 }
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+.site-links {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.site-links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 2px solid transparent;
+}
+.site-links a[aria-current] {
+  color: #0066cc;
+  border-color: currentColor;
+}
+.guide-home {
+  padding: 0 0 40px;
+}
+@media (max-width: 800px) {
+  header nav {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0;
+    height: auto;
+    padding: 0 14px;
+  }
+  header .brand {
+    min-height: 54px;
+  }
+  .site-links {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    gap: 6px;
+    border-top: 1px solid var(--line);
+  }
+  .site-links a {
+    font-size: 14px;
+    padding: 0 4px;
+  }
+  .guide section {
+    scroll-margin-top: 440px;
+  }
+}
